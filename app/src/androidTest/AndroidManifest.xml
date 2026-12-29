@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Another app that asks for a contact, see CallerActivity -->
+        <activity
+            android:name="org.fossify.contacts.fork.CallerActivity"
+            android:exported="true" />
+    </application>
+</manifest>

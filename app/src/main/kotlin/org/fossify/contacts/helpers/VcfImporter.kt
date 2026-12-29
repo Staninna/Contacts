@@ -282,8 +282,11 @@ class VcfImporter(val activity: SimpleActivity) {
                     contact.mimetype = CommonDataKinds.Organization.CONTENT_ITEM_TYPE
                 }
 
-                if (ContactsHelper(activity).insertContact(contact)) {
+                // fork: into the chosen account itself, upstream finds it by name only and can miss
+                if (org.fossify.contacts.fork.data.ForkImport.insert(activity, contact)) {
                     contactsImported++
+                } else {
+                    contactsFailed++ // fork: so the result says that some failed
                 }
             }
         } catch (e: Exception) {

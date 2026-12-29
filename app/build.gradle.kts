@@ -40,6 +40,7 @@ android {
         targetSdk = project.libs.versions.app.build.targetSDK.get().toInt()
         versionName = project.property("VERSION_NAME").toString()
         versionCode = project.property("VERSION_CODE").toString().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" // fork: tests against the real address book
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
@@ -170,4 +171,7 @@ dependencies {
     testImplementation(libs.fork.junit)
     testImplementation(libs.fork.robolectric)
     testImplementation(libs.fork.compose.ui.test)
+    androidTestImplementation(libs.fork.test.runner)
+    androidTestImplementation(libs.fork.test.rules)
+    androidTestImplementation(libs.fork.test.junit)
 }
