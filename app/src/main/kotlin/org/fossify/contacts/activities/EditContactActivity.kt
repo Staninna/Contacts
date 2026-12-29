@@ -163,6 +163,7 @@ class EditContactActivity : ContactActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (org.fossify.contacts.fork.ForkUi.takeOverEdit(this)) return // fork: Compose edit screen
         setContentView(binding.root)
 
         if (checkAppSideloading()) {

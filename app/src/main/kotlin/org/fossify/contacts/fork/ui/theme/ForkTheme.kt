@@ -2,13 +2,11 @@ package org.fossify.contacts.fork.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -18,15 +16,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 
 /**
  * Material 3 Expressive theme for the fork's screens.
  *
  * Colors come from the wallpaper (Material You) on Android 12+, with a hand-tuned
- * violet fallback below that. Motion uses the expressive spring scheme, shapes are a
- * notch rounder than the baseline, and [ForkTokens] holds the few extra values the
- * screens share (segmented list corners, avatar palettes).
+ * violet fallback below that. Motion uses the expressive spring scheme and shapes are
+ * Material's own. [ForkTokens] holds the one extra value the screens share, the colors
+ * of letter avatars.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -48,19 +45,10 @@ fun ForkTheme(
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
-            shapes = ForkShapes,
             content = content,
         )
     }
 }
-
-private val ForkShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
-)
 
 /** A container color and the content color that reads on it. */
 @Immutable

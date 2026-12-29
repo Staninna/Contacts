@@ -1,23 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings added by the fork's Material 3 Expressive UI. -->
 <resources>
+    <!-- Shared -->
+    <string name="fork_back">Back</string>
+    <string name="fork_close">Close</string>
+    <string name="fork_done">Done</string>
+    <string name="fork_add">Add</string>
+    <string name="fork_create">Create</string>
+    <string name="fork_copy">Copy</string>
+    <string name="fork_select">Select</string>
+    <string name="fork_more">More</string>
+    <string name="fork_more_options">More options</string>
+    <string name="fork_text">Text</string>
+    <string name="fork_call_question">Call %s?</string>
+
+    <!-- Home -->
     <string name="fork_search_contacts">Search contacts</string>
     <string name="fork_clear_search">Clear search</string>
-    <string name="fork_more_options">More options</string>
     <string name="fork_clear_selection">Clear selection</string>
     <string name="fork_create_contact">New contact</string>
-    <string name="fork_back">Back</string>
-    <string name="fork_text">Text</string>
+    <string name="fork_jump_to_letter">Jump to a letter</string>
+    <string name="fork_add_favorites">Add favorites</string>
+    <string name="fork_move_earlier">Move earlier</string>
+    <string name="fork_move_later">Move later</string>
+    <string name="fork_pin">Add to phone\'s home screen</string>
+    <string name="fork_cannot_pin">Your home screen app doesn\'t take shortcuts</string>
     <string name="fork_permission_body">Allow access to contacts to see and manage the people in your address book. Nothing leaves your phone.</string>
     <string name="fork_no_contacts_body">People you add, import or sync will show up here.</string>
     <string name="fork_no_results_title">No matches</string>
     <string name="fork_no_results_body">Nobody matches “%s”. Check the spelling, or try part of a name, number or email.</string>
-    <string name="fork_no_favorites_title">No favorites yet</string>
-    <string name="fork_no_favorites_body">Star the people you reach most and they’ll be one tap away.</string>
-    <string name="fork_no_groups_body">Groups let you text or email several people at once.</string>
     <string name="fork_delete_contacts_body">This removes them from your phone and from the accounts they sync with.</string>
     <string name="fork_delete_contact_title">Delete %s?</string>
     <string name="fork_delete_contact_linked_body">This removes all %d linked entries from your phone and from the accounts they sync with.</string>
+
+    <!-- Groups -->
+    <string name="fork_no_groups_body">Groups let you text or email several people at once.</string>
+    <string name="fork_new_group">New group</string>
+    <string name="fork_rename_group">Rename group</string>
+    <string name="fork_delete_group">Delete group</string>
+    <string name="fork_delete_group_body">Only the group goes. The people in it stay in your contacts.</string>
+    <string name="fork_added_to">Added to %s</string>
+    <string name="fork_add_people">Add people</string>
+    <string name="fork_group_empty">Nobody is in this group yet.</string>
+
+    <!-- Contact page -->
     <string name="fork_contact_info">Contact info</string>
     <string name="fork_connected_apps">Connected apps</string>
     <string name="fork_about_contact">About</string>
@@ -25,6 +51,66 @@
     <string name="fork_ringtone">Ringtone</string>
     <string name="fork_today">Today</string>
     <string name="fork_tomorrow">Tomorrow</string>
+    <string name="fork_open_photo">Open photo</string>
+    <string name="fork_edit_which">Which one do you want to edit?</string>
+
+    <!-- Edit -->
+    <string name="fork_edit_contact">Edit contact</string>
+    <string name="fork_save_changes_title">Save your changes?</string>
+    <string name="fork_save_changes_body">Without saving, what you changed is lost.</string>
+    <string name="fork_choose_fields">Fields shown</string>
+    <string name="fork_add_photo">Add photo</string>
+    <string name="fork_more_name_fields">More name fields</string>
+    <string name="fork_choose_kind">Choose kind</string>
+    <string name="fork_own_label">Own label…</string>
+    <string name="fork_own_label_title">Own label</string>
+    <string name="fork_remove_line">Remove %s</string>
+    <string name="fork_phone">Phone</string>
+    <string name="fork_add_phone">Add phone</string>
+    <string name="fork_default_number">Default</string>
+    <string name="fork_add_email">Add email</string>
+    <string name="fork_add_address">Add address</string>
+    <string name="fork_addresses_by_parts">Addresses in parts (street, city)</string>
+    <string name="fork_website">Website</string>
+    <string name="fork_add_website">Add website</string>
+    <string name="fork_chat_name">Chat name</string>
+    <string name="fork_add_chat">Add chat</string>
+    <string name="fork_dates">Dates</string>
+    <string name="fork_add_date">Add date</string>
+    <string name="fork_include_year">Include year</string>
+    <string name="fork_default_ringtone">Default ringtone</string>
+    <string name="fork_cannot_move">%s can\'t hold everything this contact has, so it stays where it was.</string>
+
+    <!-- Where contacts are kept -->
+    <string name="fork_phone_storage_body">On this phone only, open to every app you allow</string>
+    <string name="fork_private_storage">Private storage</string>
+    <string name="fork_private_storage_body">On this phone only, for Fossify apps</string>
+    <string name="fork_save_new_in">Save new contacts in</string>
+
+    <!-- Sheets -->
+    <string name="fork_date_added">Date added</string>
+    <string name="fork_own_order">Own order for favorites</string>
+    <string name="fork_own_order_body">The order you dragged them into. Off follows the list.</string>
+    <string name="fork_filter_title">Show contacts from</string>
+    <string name="fork_import">Import</string>
+    <string name="fork_export">Export</string>
+    <string name="fork_save_them_in">Save them in</string>
+    <string name="fork_export_which">Contacts from</string>
+    <string name="fork_backup_name_help" formatted="false">%Y, %M and %D become the year, month and day. %h, %m and %s become the time.</string>
+
+    <!-- Settings -->
+    <string name="fork_settings_list">Contact list</string>
+    <string name="fork_show_photos">Show photos</string>
+    <string name="fork_merge_body">Show entries for the same person as one</string>
+    <string name="fork_groups_tab">Groups tab</string>
+    <string name="fork_confirm_calls">Ask before calling</string>
+    <string name="fork_show_private">Share private contacts</string>
+    <string name="fork_show_private_body">Fossify Phone, Messages and Calendar can see them</string>
+    <string name="fork_auto_backup">Back up automatically</string>
+    <string name="fork_auto_backup_body">Saves a .vcf file every day</string>
+    <string name="fork_export_body">To a .vcf file</string>
+    <string name="fork_import_body">From a .vcf file</string>
+    <string name="fork_customize_body">The app icon, and the colors of screens that don\'t follow your wallpaper</string>
 
     <plurals name="fork_selected_count">
         <item quantity="one">%d selected</item>
@@ -38,9 +124,9 @@
         <item quantity="one">%d match</item>
         <item quantity="other">%d matches</item>
     </plurals>
-    <plurals name="fork_favorites_count">
-        <item quantity="one">%d favorite</item>
-        <item quantity="other">%d favorites</item>
+    <plurals name="fork_contacts_count">
+        <item quantity="one">%d contact</item>
+        <item quantity="other">%d contacts</item>
     </plurals>
     <plurals name="fork_group_members">
         <item quantity="one">%d person</item>
