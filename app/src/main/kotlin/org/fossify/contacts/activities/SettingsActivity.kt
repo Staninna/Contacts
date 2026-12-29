@@ -34,6 +34,7 @@ class SettingsActivity : SimpleActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (org.fossify.contacts.fork.ForkUi.takeOverSettings(this)) return // fork: Compose settings screen
         setContentView(binding.root)
         setupEdgeToEdge(padBottomSystem = listOf(binding.settingsNestedScrollview))
         setupMaterialScrollListener(binding.settingsNestedScrollview, binding.settingsAppbar)

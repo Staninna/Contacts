@@ -3,29 +3,29 @@ package org.fossify.contacts.fork.ui.details
 import android.app.Application
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.fossify.commons.extensions.baseConfig
 import org.fossify.commons.extensions.getSocialActions
-import org.fossify.commons.extensions.getVisibleContactSources
 import org.fossify.commons.helpers.ContactsHelper
-import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.models.contacts.Contact
-import org.fossify.commons.models.contacts.ContactSource
 import org.fossify.commons.models.contacts.SocialAction
-import org.fossify.contacts.R
-import org.fossify.contacts.fork.data.ContactSearch
+import org.fossify.contacts.fork.data.ContactAccount
 import org.fossify.contacts.fork.data.ForkContactsRepository
-import kotlin.coroutines.resume
+import org.fossify.contacts.fork.data.People
+import org.fossify.contacts.fork.ui.common.PhotoCache
+import org.fossify.contacts.fork.ui.common.accountTitle
+import java.io.Serializable
 
 @Immutable
 data class DetailsState(
@@ -46,26 +46,62 @@ sealed interface ContactRef {
     data class Resolved(val resolve: () -> Contact?) : ContactRef
 }
 
+/** The contact page that is open over the list, and the photo in the list it grew out of. */
+data class OpenPage(val id: Int, val isPrivate: Boolean, val photoKey: String) : Serializable
+
 @OptIn(FlowPreview::class)
-class DetailsViewModel(app: Application) : AndroidViewModel(app) {
+class DetailsViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     private val repo = ForkContactsRepository(app)
     private val _state = MutableStateFlow(DetailsState())
     val state: StateFlow<DetailsState> = _state.asStateFlow()
     private var ref: ContactRef? = null
+    private var loadJob: Job? = null
     private var observing = false
+
+    /** Kept through a stop of the app, so coming back shows the same page. */
+    val page: StateFlow<OpenPage?> = saved.getStateFlow(PAGE, null)
+
+    init {
+        page.value?.let { load(ContactRef.ById(it.id, it.isPrivate)) }
+    }
+
+    /** Opens the page on someone the list already loaded, so it is complete from its first frame. */
+    fun open(contact: Contact, copies: List<Contact>, photoKey: String) {
+        _state.value = DetailsState(
+            loading = false,
+            contact = contact,
+            linked = copies,
+            starred = copies.any { it.starred == 1 },
+            visibleFields = getApplication<Application>().baseConfig.showContactFields,
+        )
+        saved[PAGE] = OpenPage(contact.id, contact.isPrivate(), photoKey)
+        load(ContactRef.ById(contact.id, contact.isPrivate()))
+    }
+
+    fun close() {
+        saved[PAGE] = null
+        loadJob?.cancel()
+        ref = null
+    }
 
     fun load(ref: ContactRef) {
         this.ref = ref
         reload()
         if (!observing) {
             observing = true
-            viewModelScope.launch { repo.changes().debounce(400).collect { reload() } }
+            viewModelScope.launch {
+                repo.changes().debounce(400).collect {
+                    PhotoCache.clear()
+                    reload()
+                }
+            }
         }
     }
 
     fun reload() {
         val current = ref ?: return
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val app = getApplication<Application>()
             val base = withContext(Dispatchers.IO) {
                 when (current) {
@@ -80,26 +116,22 @@ class DetailsViewModel(app: Application) : AndroidViewModel(app) {
             // Pin later reloads (after an edit) to the id, even when we came in by lookup key.
             if (current is ContactRef.Resolved) this@DetailsViewModel.ref = ContactRef.ById(base.id, base.isPrivate())
 
-            val config = app.baseConfig
-            val duplicates = if (config.mergeDuplicateContacts) duplicatesOf(base) else emptyList()
-            val merged = merge(base, duplicates)
-            val linked = listOf(base) + duplicates
-            val sources = sourceNames(linked)
+            val linked = repo.copiesOf(base)
+            val merged = People.merge(base, linked.drop(1))
+            val sources = withContext(Dispatchers.IO) { sourceNames(linked) }
             val social = withContext(Dispatchers.IO) {
                 linked.flatMap { c -> runCatching { app.getSocialActions(c.id) }.getOrDefault(arrayListOf()) }
                     .distinctBy { it.packageName + it.label }
             }
-            _state.update {
-                DetailsState(
-                    loading = false,
-                    contact = merged,
-                    linked = linked,
-                    sources = sources,
-                    social = social,
-                    starred = linked.any { c -> c.starred == 1 },
-                    visibleFields = config.showContactFields,
-                )
-            }
+            _state.value = DetailsState(
+                loading = false,
+                contact = merged,
+                linked = linked,
+                sources = sources,
+                social = social,
+                starred = linked.any { c -> c.starred == 1 },
+                visibleFields = app.baseConfig.showContactFields,
+            )
         }
     }
 
@@ -110,56 +142,18 @@ class DetailsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.setFavorite(s.linked, next) }
     }
 
-    suspend fun delete(deleteClones: Boolean): Boolean {
-        val contact = _state.value.linked.firstOrNull() ?: return false
-        return repo.deleteOne(contact, deleteClones)
-    }
+    /** Deletes the entries this page shows, which leaves out copies in hidden accounts. */
+    suspend fun delete(): Boolean = repo.delete(_state.value.linked)
 
-    private suspend fun duplicatesOf(contact: Contact): List<Contact> {
+    private fun sourceNames(contacts: List<Contact>): List<String> {
         val app = getApplication<Application>()
-        val duplicates: List<Contact> = suspendCancellableCoroutine { cont ->
-            ContactsHelper(app).getDuplicatesOfContact(contact, false) { if (cont.isActive) cont.resume(it) }
-        }
-        return withContext(Dispatchers.IO) {
-            val visible = app.getVisibleContactSources()
-            duplicates.filter { it.source in visible }
-                .mapNotNull { ContactsHelper(app).getContactWithId(it.id, it.isPrivate()) }
-        }
-    }
-
-    private suspend fun sourceNames(contacts: List<Contact>): List<String> {
-        val app = getApplication<Application>()
-        val all: List<ContactSource> = suspendCancellableCoroutine { cont ->
-            ContactsHelper(app).getContactSources { if (cont.isActive) cont.resume(it) }
-        }
+        val accounts = repo.accounts()
         return contacts.map { c ->
-            when (c.source) {
-                SMT_PRIVATE -> app.getString(org.fossify.commons.R.string.phone_storage_hidden)
-                else -> all.firstOrNull { it.name == c.source }?.publicName?.takeIf { it.isNotEmpty() }
-                    ?: c.source.ifEmpty { app.getString(R.string.phone_storage) }
-            }
+            app.accountTitle(if (c.isPrivate()) ContactAccount.PRIVATE else accounts[c.id] ?: ContactAccount(c.source, ""))
         }.distinct()
     }
 
-    companion object {
-        /** One contact with the details of its duplicates folded in, without repeats. */
-        fun merge(base: Contact, others: List<Contact>): Contact {
-            if (others.isEmpty()) return base
-            val all = listOf(base) + others
-            return base.copy(
-                phoneNumbers = ArrayList(all.flatMap { it.phoneNumbers }.distinctBy { ContactSearch.digitsOf(it.normalizedNumber.ifEmpty { it.value }).takeLast(9) }),
-                emails = ArrayList(all.flatMap { it.emails }.distinctBy { it.value.trim().lowercase() }),
-                addresses = ArrayList(all.flatMap { it.addresses }.distinctBy { it.value.trim().lowercase() }),
-                events = ArrayList(all.flatMap { it.events }.distinctBy { it.type to it.value }),
-                websites = ArrayList(all.flatMap { it.websites }.distinctBy { it.trim().lowercase() }),
-                IMs = ArrayList(all.flatMap { it.IMs }.distinctBy { it.value.trim().lowercase() }),
-                groups = ArrayList(all.flatMap { it.groups }.distinctBy { it.id }),
-                photoUri = all.firstOrNull { it.photoUri.isNotEmpty() }?.photoUri ?: "",
-                thumbnailUri = all.firstOrNull { it.thumbnailUri.isNotEmpty() }?.thumbnailUri ?: "",
-                notes = all.map { it.notes }.filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
-                nickname = base.nickname.ifEmpty { others.firstOrNull { it.nickname.isNotEmpty() }?.nickname ?: "" },
-                organization = if (base.organization.isNotEmpty()) base.organization else others.firstOrNull { it.organization.isNotEmpty() }?.organization ?: base.organization,
-            )
-        }
+    private companion object {
+        const val PAGE = "fork_open_page"
     }
 }

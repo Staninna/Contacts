@@ -77,7 +77,7 @@
             </intent-filter>
         </activity>
 
-        <!-- fork: Material 3 Expressive home and details screens -->
+        <!-- fork: Material 3 Expressive screens -->
         <activity
             android:name=".fork.ui.home.ForkHomeActivity"
             android:exported="false"
@@ -87,6 +87,29 @@
         <activity
             android:name=".fork.ui.details.ForkContactActivity"
             android:exported="false"
+            android:parentActivityName=".fork.ui.home.ForkHomeActivity" />
+
+        <activity
+            android:name=".fork.ui.edit.ForkEditActivity"
+            android:exported="false"
+            android:parentActivityName=".fork.ui.home.ForkHomeActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".fork.ui.picker.ForkPickActivity"
+            android:exported="false"
+            android:parentActivityName=".fork.ui.home.ForkHomeActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".fork.ui.group.ForkGroupActivity"
+            android:exported="false"
+            android:parentActivityName=".fork.ui.home.ForkHomeActivity" />
+
+        <activity
+            android:name=".fork.ui.settings.ForkSettingsActivity"
+            android:exported="false"
+            android:label="@string/settings"
             android:parentActivityName=".fork.ui.home.ForkHomeActivity" />
 
         <activity

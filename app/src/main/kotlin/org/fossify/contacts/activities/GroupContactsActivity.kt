@@ -36,6 +36,7 @@ class GroupContactsActivity : SimpleActivity(), RemoveFromGroupListener, Refresh
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (org.fossify.contacts.fork.ForkUi.takeOverGroup(this)) return // fork: Compose group screen
         setContentView(binding.root)
         updateTextColors(binding.groupContactsCoordinator)
         setupOptionsMenu()

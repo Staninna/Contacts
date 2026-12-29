@@ -4,57 +4,60 @@ import android.os.Build
 import android.provider.ContactsContract.CommonDataKinds.Event
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Message
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Cake
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Celebration
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Event as EventIcon
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Message
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Event as EventIcon
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -72,7 +75,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -89,23 +91,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
-import org.fossify.commons.extensions.getPhoneNumberTypeText
 import org.fossify.commons.helpers.SHOW_ADDRESSES_FIELD
 import org.fossify.commons.helpers.SHOW_CONTACT_SOURCE_FIELD
 import org.fossify.commons.helpers.SHOW_EMAILS_FIELD
@@ -127,14 +132,20 @@ import org.fossify.commons.models.contacts.IM
 import org.fossify.commons.models.contacts.SocialAction
 import org.fossify.contacts.R
 import org.fossify.contacts.fork.data.ContactDates
+import org.fossify.contacts.fork.ui.common.BigAction
+import org.fossify.contacts.fork.ui.common.BigActions
 import org.fossify.contacts.fork.ui.common.ContactAvatar
+import org.fossify.contacts.fork.ui.common.HeroShape
 import org.fossify.contacts.fork.ui.common.LeadingIcon
-import org.fossify.contacts.fork.ui.common.PhotoCache
 import org.fossify.contacts.fork.ui.common.RowTexts
+import org.fossify.contacts.fork.ui.common.SegmentPosition
 import org.fossify.contacts.fork.ui.common.SegmentedGroup
 import org.fossify.contacts.fork.ui.common.SegmentedRow
+import org.fossify.contacts.fork.ui.common.face
 import org.fossify.contacts.fork.ui.common.segmentPosition
-import org.fossify.contacts.fork.ui.theme.avatarPaletteFor
+import org.fossify.contacts.fork.ui.common.sharedPhoto
+import kotlin.math.roundToInt
+import org.fossify.commons.R as C
 
 /** What the details screen asks its activity to do. */
 interface DetailsActions {
@@ -153,6 +164,7 @@ interface DetailsActions {
     fun toggleFavorite()
     fun pickRingtone()
     fun ringtoneTitle(): String?
+    fun shown(number: String): String
     fun phoneType(number: PhoneNumber): String
     fun emailType(email: Email): String
     fun addressType(address: Address): String
@@ -161,18 +173,19 @@ interface DetailsActions {
     fun monthDayPattern(): String
 }
 
+/** [photoKey] names the photo this page grew out of, when it was opened from a list. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun DetailsScreen(state: DetailsState, actions: DetailsActions) {
+fun DetailsScreen(state: DetailsState, actions: DetailsActions, photoKey: String? = null) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val listState = rememberLazyListState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var confirmDelete by remember { mutableStateOf(false) }
-    var showPhoto by remember { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf<Rect?>(null) }
     val contact = state.contact
-    val copiedText = stringResource(org.fossify.commons.R.string.value_copied_to_clipboard)
+    val copiedText = stringResource(C.string.value_copied_to_clipboard)
 
     val copy: (String) -> Unit = { text ->
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -183,67 +196,75 @@ fun DetailsScreen(state: DetailsState, actions: DetailsActions) {
         }
     }
 
-    val heroGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val titleAlpha by animateFloatAsState(if (heroGone) 1f else 0f, label = "titleAlpha")
+    val density = LocalDensity.current
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val flight = remember(density, statusBar) { PhotoFlight(density, statusBar, listState) }
+    val inBar by remember(flight) { derivedStateOf { flight.progress() >= 1f } }
+    val titleAlpha by animateFloatAsState(if (inBar) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec(), label = "titleAlpha")
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                scrollBehavior = scrollBehavior,
-                title = {
-                    Text(
-                        contact?.let { displayName(it) } ?: "",
-                        maxLines = 1,
-                        modifier = Modifier.alpha(titleAlpha),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.fork_back))
-                    }
-                },
-                actions = {
-                    if (contact != null) {
-                        FavoriteButton(starred = state.starred) {
-                            haptics.performHapticFeedback(if (state.starred) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                            actions.toggleFavorite()
+    BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    scrollBehavior = scrollBehavior,
+                    title = {
+                        Text(
+                            contact?.let { displayName(it) } ?: "",
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(start = PhotoFlight.Small + 8.dp)
+                                .alpha(titleAlpha),
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = actions::back) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.fork_back))
                         }
-                        IconButton(onClick = actions::edit) {
-                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(org.fossify.commons.R.string.edit))
+                    },
+                    actions = {
+                        if (contact != null) {
+                            FavoriteButton(starred = state.starred) {
+                                haptics.performHapticFeedback(if (state.starred) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                                actions.toggleFavorite()
+                            }
+                            IconButton(onClick = actions::edit) {
+                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(C.string.edit))
+                            }
+                            OverflowMenu(actions = actions, onDelete = { confirmDelete = true })
                         }
-                        OverflowMenu(actions = actions, onDelete = { confirmDelete = true })
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-    ) { padding ->
-        when {
-            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            contact == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(org.fossify.commons.R.string.unknown_error_occurred))
-            }
-            else -> LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(top = padding.calculateTopPadding(), start = 16.dp, end = 16.dp, bottom = 32.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-            ) {
-                item(key = "hero") {
-                    Hero(contact = contact, onPhotoClick = { if (contact.photoUri.isNotEmpty()) showPhoto = true })
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                )
+            },
+        ) { padding ->
+            when {
+                state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                contact == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text(stringResource(C.string.unknown_error_occurred))
                 }
-                item(key = "actions") {
-                    QuickActions(contact = contact, actions = actions)
+                else -> LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = padding.calculateTopPadding(), start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                ) {
+                    item(key = "hero") { Hero(contact, actions) }
+                    detailSections(contact, state, actions, copy)
                 }
-                detailSections(contact, state, actions, copy)
             }
+        }
+
+        if (!state.loading && contact != null) {
+            FlyingPhoto(contact, flight, maxWidth, photoKey, hidden = viewer != null) { viewer = it }
+        }
+        viewer?.let { from ->
+            if (contact != null) PhotoViewer(displayName(contact), contact.face(), from) { viewer = null }
         }
     }
 
@@ -251,7 +272,7 @@ fun DetailsScreen(state: DetailsState, actions: DetailsActions) {
         val linked = state.linked.size
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+            icon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
             title = { Text(stringResource(R.string.fork_delete_contact_title, displayName(contact))) },
             text = {
                 Text(
@@ -267,14 +288,10 @@ fun DetailsScreen(state: DetailsState, actions: DetailsActions) {
                     confirmDelete = false
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     actions.delete()
-                }) { Text(stringResource(org.fossify.commons.R.string.delete)) }
+                }) { Text(stringResource(C.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
-    }
-
-    if (showPhoto && contact != null) {
-        PhotoDialog(contact = contact, onDismiss = { showPhoto = false })
     }
 }
 
@@ -282,6 +299,68 @@ internal fun displayName(contact: Contact): String =
     contact.getNameToDisplay().ifBlank {
         contact.getFullCompany().ifBlank { contact.emails.firstOrNull()?.value ?: contact.phoneNumbers.firstOrNull()?.value ?: "" }
     }
+
+/**
+ * Where the big photo is while the page scrolls: it moves up with the page, shrinks on the way,
+ * and stops in the top bar next to the name. Only read while laying out, so scrolling doesn't
+ * compose the page again.
+ */
+private class PhotoFlight(private val density: Density, private val statusBar: Dp, val list: LazyListState) {
+    private fun Dp.px() = with(density) { toPx() }
+
+    /** From the photo's middle on the page to its middle in the bar. */
+    private val distance = (BarHeight + HeroPadding + Large / 2).px() - (BarHeight / 2).px()
+
+    private fun scrolled() = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else Float.MAX_VALUE
+
+    fun progress() = (scrolled() / distance).coerceIn(0f, 1f)
+
+    fun size() = lerp(Large.px(), Small.px(), progress()).roundToInt()
+
+    fun position(width: Dp): IntOffset {
+        val p = progress()
+        val middleX = lerp(width.px() / 2, (BarStart + Small / 2).px(), p * p)
+        val middleY = (statusBar + BarHeight / 2).px() + distance * (1f - p)
+        return IntOffset((middleX - size() / 2f).roundToInt(), (middleY - size() / 2f).roundToInt())
+    }
+
+    companion object {
+        val Large = 152.dp
+        val Small = 36.dp
+        val HeroPadding = 24.dp
+        private val BarHeight = 64.dp
+        private val BarStart = 56.dp
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FlyingPhoto(contact: Contact, flight: PhotoFlight, width: Dp, photoKey: String?, hidden: Boolean, onOpen: (Rect) -> Unit) {
+    val face = contact.face()
+    val shape = MaterialShapes.Cookie12Sided.toShape()
+    val bounds = remember { arrayOf(Rect.Zero) }
+    ContactAvatar(
+        name = displayName(contact),
+        face = face,
+        size = PhotoFlight.Large,
+        shape = shape,
+        behind = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier
+            .offset { flight.position(width) }
+            .layout { measurable, _ ->
+                val size = flight.size()
+                val placeable = measurable.measure(Constraints.fixed(size, size))
+                layout(size, size) { placeable.place(0, 0) }
+            }
+            .sharedPhoto(photoKey)
+            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+            // It lies on top of the page, so a swipe that starts on it has to be passed on.
+            .scrollable(flight.list, Orientation.Vertical, reverseDirection = true)
+            .clip(shape)
+            .clickable(enabled = face.exists, onClickLabel = stringResource(R.string.fork_open_photo)) { onOpen(bounds[0]) },
+    )
+}
 
 @Composable
 private fun FavoriteButton(starred: Boolean, onClick: () -> Unit) {
@@ -293,10 +372,8 @@ private fun FavoriteButton(starred: Boolean, onClick: () -> Unit) {
             label = "star",
         ) { on ->
             Icon(
-                if (on) Icons.Rounded.Star else Icons.Outlined.StarOutline,
-                contentDescription = stringResource(
-                    if (on) org.fossify.commons.R.string.remove_from_favorites else org.fossify.commons.R.string.add_to_favorites,
-                ),
+                if (on) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                contentDescription = stringResource(if (on) C.string.remove_from_favorites else C.string.add_to_favorites),
                 tint = if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -308,114 +385,71 @@ private fun OverflowMenu(actions: DetailsActions, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.fork_more_options))
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.fork_more_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
             DropdownMenuItem(
-                text = { Text(stringResource(org.fossify.commons.R.string.share)) },
-                leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                text = { Text(stringResource(C.string.share)) },
+                leadingIcon = { Icon(Icons.Rounded.Share, null) },
                 onClick = { open = false; actions.share() },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(org.fossify.commons.R.string.open_with)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                text = { Text(stringResource(C.string.open_with)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
                 onClick = { open = false; actions.openWith() },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(org.fossify.commons.R.string.delete)) },
-                leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                text = { Text(stringResource(C.string.delete)) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
                 onClick = { open = false; onDelete() },
             )
         }
     }
 }
 
-/** Big shaped photo on a soft wash of the contact's color, then the name and what they do. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
+/** The block at the top: room for the photo that [FlyingPhoto] draws, the name, and the buttons you use most. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Hero(contact: Contact, onPhotoClick: () -> Unit) {
+private fun Hero(contact: Contact, actions: DetailsActions) {
     val name = displayName(contact)
-    val palette = avatarPaletteFor(name)
     val subtitle = listOf(contact.organization.jobPosition, contact.organization.company)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
         .takeIf { it != name }
+    val colors = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(40.dp))
-            .background(Brush.verticalGradient(listOf(palette.container.copy(alpha = 0.45f), Color.Transparent)))
-            .padding(top = 24.dp, bottom = 12.dp),
+            .clip(HeroShape)
+            .background(colors.primaryContainer)
+            .padding(top = PhotoFlight.HeroPadding, bottom = 16.dp, start = 16.dp, end = 16.dp),
     ) {
-        ContactAvatar(
-            name = name,
-            photoUri = contact.photoUri.ifEmpty { contact.thumbnailUri },
-            size = 152.dp,
-            shape = MaterialShapes.Cookie12Sided.toShape(),
-            modifier = Modifier.clickable(enabled = contact.photoUri.isNotEmpty(), onClick = onPhotoClick),
-        )
+        Spacer(Modifier.size(PhotoFlight.Large))
         Text(
             text = name,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
+            color = colors.onPrimaryContainer,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 20.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(top = 16.dp),
         )
         if (!subtitle.isNullOrEmpty()) {
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onPrimaryContainer,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-    }
-}
-
-/** Call, Text and Email as big tonal buttons that squish into a squircle when pressed. */
-@Composable
-private fun QuickActions(contact: Contact, actions: DetailsActions) {
-    val hasPhone = contact.phoneNumbers.isNotEmpty()
-    val hasEmail = contact.emails.isNotEmpty()
-    if (!hasPhone && !hasEmail) return
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 8.dp),
-    ) {
-        if (hasPhone) {
-            QuickAction(Icons.Outlined.Call, stringResource(org.fossify.commons.R.string.call), primary = true) { actions.call(null) }
-            QuickAction(Icons.AutoMirrored.Outlined.Message, stringResource(R.string.fork_text)) { actions.message(null) }
+        val buttons = buildList {
+            if (contact.phoneNumbers.isNotEmpty()) {
+                add(BigAction(Icons.Rounded.Call, stringResource(C.string.call), primary = true) { actions.call(null) })
+                add(BigAction(Icons.AutoMirrored.Rounded.Message, stringResource(R.string.fork_text)) { actions.message(null) })
+            }
+            if (contact.emails.isNotEmpty()) add(BigAction(Icons.Rounded.Mail, stringResource(C.string.email)) { actions.email(null) })
         }
-        if (hasEmail) {
-            QuickAction(Icons.Outlined.Mail, stringResource(org.fossify.commons.R.string.email)) { actions.email(null) }
-        }
-    }
-}
-
-@Composable
-private fun QuickAction(icon: ImageVector, label: String, primary: Boolean = false, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val corner by androidx.compose.animation.core.animateDpAsState(
-        if (pressed) 18.dp else 32.dp,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "qaCorner",
-    )
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 88.dp)) {
-        Surface(
-            onClick = onClick,
-            interactionSource = interaction,
-            shape = RoundedCornerShape(corner),
-            color = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(width = 88.dp, height = 64.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        if (buttons.isNotEmpty()) BigActions(buttons, Modifier.padding(top = 20.dp))
     }
 }
 
@@ -433,25 +467,25 @@ private fun LazyListScope.detailSections(
             if (on(SHOW_PHONE_NUMBERS_FIELD)) contact.phoneNumbers.forEach { n ->
                 add(
                     DetailRow(
-                        icon = Icons.Outlined.Call,
-                        value = n.value,
+                        icon = Icons.Rounded.Call,
+                        value = actions.shown(n.value),
                         label = { actions.phoneType(n) + if (n.isPrimary) " · ★" else "" },
                         onClick = { actions.call(n.value) },
-                        trailing = TrailingAction(Icons.AutoMirrored.Outlined.Message, R.string.fork_text) { actions.message(n.value) },
+                        trailing = TrailingAction(Icons.AutoMirrored.Rounded.Message, R.string.fork_text) { actions.message(n.value) },
                     ),
                 )
             }
             if (on(SHOW_EMAILS_FIELD)) contact.emails.forEach { e ->
-                add(DetailRow(Icons.Outlined.Mail, e.value, { actions.emailType(e) }, onClick = { actions.email(e.value) }))
+                add(DetailRow(Icons.Rounded.Mail, e.value, { actions.emailType(e) }, onClick = { actions.email(e.value) }))
             }
             if (on(SHOW_ADDRESSES_FIELD)) contact.addresses.forEach { a ->
-                add(DetailRow(Icons.Outlined.Place, a.value.trim(), { actions.addressType(a) }, onClick = { actions.openAddress(a) }))
+                add(DetailRow(Icons.Rounded.Place, a.value.trim(), { actions.addressType(a) }, onClick = { actions.openAddress(a) }))
             }
             if (on(SHOW_IMS_FIELD)) contact.IMs.forEach { im ->
-                add(DetailRow(Icons.Outlined.Chat, im.value, { actions.imType(im) }))
+                add(DetailRow(Icons.Rounded.Forum, im.value, { actions.imType(im) }))
             }
             if (on(SHOW_WEBSITES_FIELD)) contact.websites.forEach { w ->
-                add(DetailRow(Icons.Outlined.Language, w, { null }, onClick = { actions.openWebsite(w) }))
+                add(DetailRow(Icons.Rounded.Language, w, { null }, onClick = { actions.openWebsite(w) }))
             }
         }
         group("contact", R.string.fork_contact_info, rows, copy)
@@ -459,27 +493,27 @@ private fun LazyListScope.detailSections(
 
     if (state.social.isNotEmpty()) {
         val rows = state.social.map { action ->
-            DetailRow(Icons.Outlined.Apps, action.label, { null }, onClick = { actions.openSocial(action) }, copyable = false)
+            DetailRow(Icons.Rounded.Apps, action.label, { null }, onClick = { actions.openSocial(action) }, copyable = false)
         }
         group("social", R.string.fork_connected_apps, rows, copy)
     }
 
     val about = buildList<DetailRow> {
         if (on(SHOW_NICKNAME_FIELD) && contact.nickname.isNotBlank()) {
-            add(DetailRow(Icons.Outlined.Badge, contact.nickname, { null }, labelRes = R.string.nickname))
+            add(DetailRow(Icons.Rounded.Badge, contact.nickname, { null }, labelRes = R.string.nickname))
         }
         if (on(SHOW_ORGANIZATION_FIELD) && contact.organization.isNotEmpty()) {
             val org = contact.organization
-            add(DetailRow(Icons.Outlined.Work, org.company.ifBlank { org.jobPosition }, { org.jobPosition.takeIf { org.company.isNotBlank() && it.isNotBlank() } }))
+            add(DetailRow(Icons.Rounded.Work, org.company.ifBlank { org.jobPosition }, { org.jobPosition.takeIf { org.company.isNotBlank() && it.isNotBlank() } }))
         }
         if (on(SHOW_EVENTS_FIELD)) contact.events.forEach { e ->
             val info = ContactDates.parse(e.value, monthDayPattern = actions.monthDayPattern())
             add(
                 DetailRow(
                     icon = when (e.type) {
-                        Event.TYPE_BIRTHDAY -> Icons.Outlined.Cake
-                        Event.TYPE_ANNIVERSARY -> Icons.Outlined.Celebration
-                        else -> Icons.Outlined.EventIcon
+                        Event.TYPE_BIRTHDAY -> Icons.Rounded.Cake
+                        Event.TYPE_ANNIVERSARY -> Icons.Rounded.Celebration
+                        else -> Icons.Rounded.EventIcon
                     },
                     value = info?.formatted ?: e.value,
                     label = { null },
@@ -488,11 +522,11 @@ private fun LazyListScope.detailSections(
             )
         }
         if (on(SHOW_NOTES_FIELD) && contact.notes.isNotBlank()) {
-            add(DetailRow(Icons.Outlined.StickyNote2, contact.notes.trim(), { null }, labelRes = org.fossify.commons.R.string.notes, multiline = true))
+            add(DetailRow(Icons.Rounded.StickyNote2, contact.notes.trim(), { null }, labelRes = C.string.notes, multiline = true))
         }
         if (on(SHOW_RINGTONE_FIELD)) {
             actions.ringtoneTitle()?.let { title ->
-                add(DetailRow(Icons.Outlined.MusicNote, title, { null }, labelRes = R.string.fork_ringtone, onClick = actions::pickRingtone, copyable = false))
+                add(DetailRow(Icons.Rounded.MusicNote, title, { null }, labelRes = R.string.fork_ringtone, onClick = actions::pickRingtone, copyable = false))
             }
         }
     }
@@ -502,7 +536,7 @@ private fun LazyListScope.detailSections(
         item(key = "groups") {
             SegmentedGroup(title = stringResource(R.string.groups)) {
                 SegmentedRow(position = segmentPosition(0, 1), minHeight = 56.dp) {
-                    LeadingIcon(Icons.Outlined.Groups)
+                    LeadingIcon(Icons.Rounded.Groups)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                         contact.groups.forEach { g ->
                             AssistChip(
@@ -524,7 +558,7 @@ private fun LazyListScope.detailSections(
             SegmentedGroup(title = stringResource(R.string.fork_saved_in)) {
                 state.sources.forEachIndexed { i, source ->
                     SegmentedRow(position = segmentPosition(i, state.sources.size), minHeight = 56.dp) {
-                        LeadingIcon(Icons.Outlined.AccountCircle)
+                        LeadingIcon(Icons.Rounded.AccountCircle)
                         RowTexts(source, null)
                     }
                 }
@@ -561,16 +595,17 @@ private fun LazyListScope.group(key: String, titleRes: Int, rows: List<DetailRow
 }
 
 @Composable
-private fun DetailRowView(row: DetailRow, position: org.fossify.contacts.fork.ui.common.SegmentPosition, copy: (String) -> Unit) {
+private fun DetailRowView(row: DetailRow, position: SegmentPosition, copy: (String) -> Unit) {
     val supporting = row.event?.let { eventSupporting(it) } ?: row.labelRes?.let { stringResource(it) } ?: row.label()
     SegmentedRow(
         position = position,
         onClick = row.onClick,
         onLongClick = if (row.copyable) ({ copy(row.value) }) else null,
+        onLongClickLabel = if (row.copyable) stringResource(R.string.fork_copy) else null,
         minHeight = 68.dp,
     ) {
         LeadingIcon(row.icon)
-        RowTexts(row.value, supporting)
+        RowTexts(row.value, supporting, maxLines = if (row.multiline) Int.MAX_VALUE else 4)
         row.trailing?.let { t ->
             FilledTonalIconButton(
                 onClick = t.onClick,
@@ -586,17 +621,12 @@ private fun DetailRowView(row: DetailRow, position: org.fossify.contacts.fork.ui
 private fun eventSupporting(line: EventLine): String {
     val kind = stringResource(
         when (line.type) {
-            Event.TYPE_BIRTHDAY -> org.fossify.commons.R.string.birthday
-            Event.TYPE_ANNIVERSARY -> org.fossify.commons.R.string.anniversary
-            else -> org.fossify.commons.R.string.other
+            Event.TYPE_BIRTHDAY -> C.string.birthday
+            Event.TYPE_ANNIVERSARY -> C.string.anniversary
+            else -> C.string.other
         },
     )
     val info = line.info ?: return kind
-    val whenText = when (info.daysUntil) {
-        0 -> stringResource(R.string.fork_today)
-        1 -> stringResource(R.string.fork_tomorrow)
-        else -> pluralStringResource(R.plurals.fork_in_days, info.daysUntil, info.daysUntil)
-    }
     val age = info.turning?.let {
         if (line.type == Event.TYPE_BIRTHDAY) {
             pluralStringResource(R.plurals.fork_turns, it, it)
@@ -604,36 +634,13 @@ private fun eventSupporting(line: EventLine): String {
             pluralStringResource(R.plurals.fork_years, it, it)
         }
     }
-    return listOfNotNull(kind, whenText, age).joinToString(" · ")
+    return listOfNotNull(kind, daysUntilText(info.daysUntil), age).joinToString(" · ")
 }
 
+/** "Today", "Tomorrow" or "In 5 days". */
 @Composable
-private fun PhotoDialog(contact: Contact, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val image by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, contact.photoUri) {
-        value = PhotoCache.load(context, contact.photoUri, 1024)
-    }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            image?.let {
-                val appear by animateFloatAsState(1f, label = "photoIn")
-                Image(
-                    bitmap = it,
-                    contentDescription = displayName(contact),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(32.dp))
-                        .graphicsLayer { alpha = appear }
-                        .scale(appear),
-                )
-            }
-        }
-    }
+internal fun daysUntilText(days: Int) = when (days) {
+    0 -> stringResource(R.string.fork_today)
+    1 -> stringResource(R.string.fork_tomorrow)
+    else -> pluralStringResource(R.plurals.fork_in_days, days, days)
 }
-

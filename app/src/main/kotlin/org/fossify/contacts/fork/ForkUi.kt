@@ -3,7 +3,11 @@ package org.fossify.contacts.fork
 import android.app.Activity
 import android.content.Intent
 import org.fossify.contacts.fork.ui.details.ForkContactActivity
+import org.fossify.contacts.fork.ui.edit.ForkEditActivity
+import org.fossify.contacts.fork.ui.group.ForkGroupActivity
 import org.fossify.contacts.fork.ui.home.ForkHomeActivity
+import org.fossify.contacts.fork.ui.picker.ForkPickActivity
+import org.fossify.contacts.fork.ui.settings.ForkSettingsActivity
 
 /**
  * The hooks upstream screens call to hand over to the fork's Compose UI. Upstream's
@@ -14,6 +18,14 @@ object ForkUi {
     fun takeOverMain(from: Activity): Boolean = forward(from, ForkHomeActivity::class.java)
 
     fun takeOverDetails(from: Activity): Boolean = forward(from, ForkContactActivity::class.java)
+
+    fun takeOverEdit(from: Activity): Boolean = forward(from, ForkEditActivity::class.java)
+
+    fun takeOverPick(from: Activity): Boolean = forward(from, ForkPickActivity::class.java)
+
+    fun takeOverGroup(from: Activity): Boolean = forward(from, ForkGroupActivity::class.java)
+
+    fun takeOverSettings(from: Activity): Boolean = forward(from, ForkSettingsActivity::class.java)
 
     /**
      * Fossify's activities restyle the system bars for their own headers on every resume.
@@ -34,8 +46,8 @@ object ForkUi {
 
     private fun forward(from: Activity, target: Class<out Activity>): Boolean {
         val intent = Intent(from.intent).setClass(from, target)
-        // A forwarded result request would be lost; keep those on the old screen.
-        if (from.callingActivity != null) return false
+        // An app that waits for an answer, a picked number for one, gets it from the new screen.
+        if (from.callingActivity != null) intent.addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
         from.startActivity(intent)
         from.finish()
         from.overridePendingTransition(0, 0)

@@ -2,10 +2,15 @@ package org.fossify.contacts.fork
 
 import android.graphics.Bitmap
 import android.provider.ContactsContract.CommonDataKinds.Event as EventKind
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import org.fossify.commons.models.PhoneNumber
 import org.fossify.commons.models.contacts.Address
 import org.fossify.commons.models.contacts.Contact
@@ -15,16 +20,34 @@ import org.fossify.commons.models.contacts.Group
 import org.fossify.commons.models.contacts.IM
 import org.fossify.commons.models.contacts.Organization
 import org.fossify.commons.models.contacts.SocialAction
+import org.fossify.contacts.fork.data.ContactAccount
+import org.fossify.contacts.fork.data.ContactDraft
+import org.fossify.contacts.fork.data.ContactSearch
+import org.fossify.contacts.fork.data.ForkImport
 import org.fossify.contacts.fork.ui.details.DetailsActions
 import org.fossify.contacts.fork.ui.details.DetailsScreen
 import org.fossify.contacts.fork.ui.details.DetailsState
-import org.fossify.contacts.fork.ui.home.ContactItem
+import org.fossify.contacts.fork.ui.edit.EditActions
+import org.fossify.contacts.fork.ui.edit.EditScreen
+import org.fossify.contacts.fork.ui.edit.EditState
+import org.fossify.contacts.fork.ui.group.GroupActions
+import org.fossify.contacts.fork.ui.group.GroupScreen
+import org.fossify.contacts.fork.ui.group.GroupState
+import org.fossify.contacts.fork.ui.home.Birthday
 import org.fossify.contacts.fork.ui.home.GroupItem
 import org.fossify.contacts.fork.ui.home.HomeActions
 import org.fossify.contacts.fork.ui.home.HomeScreen
 import org.fossify.contacts.fork.ui.home.HomeState
 import org.fossify.contacts.fork.ui.home.HomeTab
+import org.fossify.contacts.fork.ui.home.SearchResult
 import org.fossify.contacts.fork.ui.home.toItem
+import org.fossify.contacts.fork.ui.picker.PickActions
+import org.fossify.contacts.fork.ui.picker.PickKind
+import org.fossify.contacts.fork.ui.picker.PickScreen
+import org.fossify.contacts.fork.ui.picker.PickState
+import org.fossify.contacts.fork.ui.settings.SettingsActions
+import org.fossify.contacts.fork.ui.settings.SettingsScreen
+import org.fossify.contacts.fork.ui.settings.SettingsState
 import org.fossify.contacts.fork.ui.theme.ForkTheme
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +56,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.lang.reflect.Proxy
 
 /**
  * Renders the fork's screens with sample people and writes PNGs to app/build/fork-screenshots,
@@ -43,6 +67,32 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
+
+    /** Screen actions that do nothing, since nobody taps on a picture. */
+    private inline fun <reified T : Any> nothing(): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { proxy, method, arguments ->
+            when {
+                method.name == "equals" -> proxy === arguments[0]
+                method.name == "hashCode" -> System.identityHashCode(proxy)
+                method.returnType == String::class.java -> ""
+                method.returnType == Boolean::class.java -> false
+                else -> null
+            }
+        } as T
+
+    private fun shot(name: String, dark: Boolean = false, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                ForkTheme(darkTheme = dark, content = content)
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val dir = File("build/fork-screenshots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     private fun person(id: Int, first: String, last: String, phone: String? = null, starred: Boolean = false, company: String = "") = Contact(
         id = id,
@@ -76,65 +126,39 @@ class ScreenshotTest {
             GroupItem(Group(2L, "Climbing"), "Climbing", 5, people.drop(3).take(5)),
             GroupItem(Group(3L, "Book club"), "Book club", 0, emptyList()),
         ),
-        sections = people.map { it.section }.distinct(),
     )
+    private val withBirthday = home.copy(birthdays = listOf(Birthday(people[5], inDays = 1, turning = 36)))
 
-    private val homeActions = object : HomeActions {
-        override fun openContact(item: ContactItem) = Unit
-        override fun call(item: ContactItem) = Unit
-        override fun message(item: ContactItem) = Unit
-        override fun createContact() = Unit
-        override fun createGroup() = Unit
-        override fun openGroup(group: GroupItem) = Unit
-        override fun share(items: List<ContactItem>) = Unit
-        override fun sort() = Unit
-        override fun filter() = Unit
-        override fun settings() = Unit
-        override fun about() = Unit
-        override fun requestPermission() = Unit
-        override fun tabChanged(tab: HomeTab) = Unit
-    }
-
-    private fun homeShot(name: String, state: HomeState, tab: HomeTab = HomeTab.Contacts, dark: Boolean = false) {
-        compose.setContent {
-            ForkTheme(darkTheme = dark) {
-                HomeScreen(
-                    state = state,
-                    tabs = HomeTab.entries,
-                    initialTab = tab,
-                    actions = homeActions,
-                    onQueryChange = {},
-                    onToggleSelect = {},
-                    onSelectAll = {},
-                    onClearSelection = {},
-                    onSetFavorite = {},
-                    onDelete = {},
-                )
-            }
+    private fun homeShot(name: String, state: HomeState, tab: HomeTab = HomeTab.Contacts, dark: Boolean = false, fontScale: Float = 1f) =
+        shot(name, dark, fontScale) {
+            HomeScreen(
+                state = state,
+                tabs = HomeTab.entries,
+                initialTab = tab,
+                actions = nothing<HomeActions>(),
+                onQueryChange = {},
+                onToggleSelect = {},
+                onSelectAll = {},
+                onClearSelection = {},
+                onSetFavorite = {},
+                onDelete = {},
+            )
         }
-        save(name)
-    }
 
-    private fun save(name: String) {
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(2_000)
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        val dir = File("build/fork-screenshots").apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    @Test fun homeContacts() = homeShot("home_contacts", withBirthday)
+    @Test fun homeContactsDark() = homeShot("home_contacts_dark", withBirthday, dark = true)
+    @Test fun homeContactsLargeText() = homeShot("home_contacts_large_text", withBirthday, fontScale = 2f)
 
-    @Test fun homeContacts() = homeShot("home_contacts", home)
-    @Test fun homeContactsDark() = homeShot("home_contacts_dark", home, dark = true)
-    @Test fun homeFavorites() = homeShot("home_favorites", home, HomeTab.Favorites)
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun homeContactsLandscape() = homeShot("home_contacts_landscape", home)
+    @Test fun homeByDate() = homeShot("home_by_date", home.copy(byDate = true, favorites = emptyList()))
     @Test fun homeGroups() = homeShot("home_groups", home, HomeTab.Groups)
     @Test fun homeSelecting() = homeShot("home_selecting", home.copy(selected = setOf(1, 3)))
 
     @Test fun homeSearch() {
         val query = "an"
-        val results = org.fossify.contacts.fork.data.ContactSearch.search(
-            query,
-            people.map { org.fossify.contacts.fork.data.ContactSearch.Candidate(it.id, it.name, emptyList(), emptyList()) },
-        ).map { m -> org.fossify.contacts.fork.ui.home.SearchResult(people.first { it.id == m.key }, null) }
+        val results = ContactSearch.search(query, people.map { ContactSearch.Candidate(it.id, it.name, emptyList(), emptyList()) })
+            .map { m -> SearchResult(people.first { it.id == m.key }, null) }
         homeShot("home_search", home.copy(query = query, results = results))
     }
 
@@ -161,31 +185,17 @@ class ScreenshotTest {
         starred = 1,
     )
 
-    private val detailsActions = object : DetailsActions {
-        override fun back() = Unit
-        override fun call(number: String?) = Unit
-        override fun message(number: String?) = Unit
-        override fun email(address: String?) = Unit
-        override fun openAddress(address: Address) = Unit
-        override fun openWebsite(url: String) = Unit
-        override fun openSocial(action: SocialAction) = Unit
-        override fun openGroup(group: Group) = Unit
-        override fun edit() = Unit
-        override fun share() = Unit
-        override fun openWith() = Unit
-        override fun delete() = Unit
-        override fun toggleFavorite() = Unit
-        override fun pickRingtone() = Unit
+    private val detailsActions = object : DetailsActions by nothing<DetailsActions>() {
         override fun ringtoneTitle(): String? = null
-        override fun phoneType(number: org.fossify.commons.models.PhoneNumber) = if (number.isPrimary) "Mobile" else "Work"
+        override fun shown(number: String) = number
+        override fun phoneType(number: PhoneNumber) = if (number.isPrimary) "Mobile" else "Work"
         override fun emailType(email: Email) = "Home"
         override fun addressType(address: Address) = "Home"
         override fun imType(im: IM) = "Matrix"
-        override fun copy(text: String) = Unit
         override fun monthDayPattern() = "d MMMM"
     }
 
-    private fun detailsShot(name: String, dark: Boolean, tall: Boolean = false) {
+    private fun detailsShot(name: String, dark: Boolean = false) {
         val state = DetailsState(
             loading = false,
             contact = anna,
@@ -195,13 +205,72 @@ class ScreenshotTest {
             starred = true,
             visibleFields = Int.MAX_VALUE,
         )
-        compose.setContent { ForkTheme(darkTheme = dark) { DetailsScreen(state, detailsActions) } }
-        save(name)
+        shot(name, dark) { DetailsScreen(state, detailsActions) }
     }
 
-    @Test fun details() = detailsShot("details", dark = false)
+    @Test fun details() = detailsShot("details")
     @Test fun detailsDark() = detailsShot("details_dark", dark = true)
 
     @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
-    @Test fun detailsFull() = detailsShot("details_full", dark = false)
+    @Test fun detailsFull() = detailsShot("details_full")
+
+    private val editActions = object : EditActions by nothing<EditActions>() {
+        override fun ringtoneTitle(ringtone: String?) = "Default ringtone"
+        override fun accountTitle(account: ContactAccount) = "Phone storage"
+        override fun monthDayPattern() = "d MMMM"
+    }
+
+    private fun editShot(name: String, isNew: Boolean = false, dark: Boolean = false, fontScale: Float = 1f) {
+        val state = EditState(
+            loading = false,
+            isNew = isNew,
+            draft = if (isNew) ContactDraft() else ForkImport.draftOf(anna, ContactAccount.PHONE),
+            contact = if (isNew) null else anna,
+            visibleFields = Int.MAX_VALUE,
+        )
+        shot(name, dark, fontScale) { EditScreen(state, changed = false, SnackbarHostState(), editActions) }
+    }
+
+    @Test fun edit() = editShot("edit")
+    @Test fun editDark() = editShot("edit_dark", dark = true)
+    @Test fun editNew() = editShot("edit_new", isNew = true)
+    @Test fun editLargeText() = editShot("edit_large_text", fontScale = 2f)
+
+    @Config(qualifiers = "w411dp-h3200dp-xxhdpi")
+    @Test fun editFull() = editShot("edit_full")
+
+    private val family = GroupState(Group(1L, "Family"), members = people.take(6), loading = false)
+
+    @Test fun group() = shot("group") { GroupScreen(family, nothing<GroupActions>()) }
+    @Test fun groupDark() = shot("group_dark", dark = true) { GroupScreen(family, nothing<GroupActions>()) }
+    @Test fun groupEmpty() = shot("group_empty") { GroupScreen(family.copy(members = emptyList()), nothing<GroupActions>()) }
+
+    private fun pickShot(name: String, kind: PickKind, title: String, selected: Set<Int> = emptySet(), dark: Boolean = false) =
+        shot(name, dark) { PickScreen(PickState(kind, title, loading = false, people = people, selected = selected), nothing<PickActions>()) {} }
+
+    @Test fun pickSeveral() = pickShot("pick_several", PickKind.Several, "Favorites", setOf(1, 3))
+    @Test fun pickSaveWith() = pickShot("pick_save_with", PickKind.SaveWith, "Add to an existing contact", dark = true)
+
+    private val settings = SettingsState(
+        language = "English",
+        useEnglish = null,
+        showPhotos = true,
+        showNumbers = false,
+        formatNumbers = true,
+        surnameFirst = false,
+        onlyWithNumbers = false,
+        mergeDuplicates = true,
+        groupsTab = true,
+        startTab = "Contacts",
+        onTap = "View contact details",
+        saveIn = "Phone storage",
+        showPrivate = true,
+        confirmCalls = false,
+        autoBackup = true,
+    )
+
+    @Test fun settings() = shot("settings") { SettingsScreen(settings, nothing<SettingsActions>()) }
+
+    @Config(qualifiers = "w411dp-h2200dp-xxhdpi")
+    @Test fun settingsFull() = shot("settings_full", dark = true) { SettingsScreen(settings, nothing<SettingsActions>()) }
 }
